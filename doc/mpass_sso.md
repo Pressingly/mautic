@@ -135,7 +135,8 @@ covered):
 
 - password login (`/s/login_check`), password reset (`/passwordreset*`), user invites
   (`/invite/*`, `/s/users/invite`);
-- SAML (`/s/saml/*`, `/saml/*`) and plugin SSO (`/s/sso_login*`);
+- SAML (`/s/saml/*`, `/saml/*`), OpenID Connect (`/s/open_id/*`) and plugin SSO
+  (`/s/sso_login*`);
 - the OAuth2 authorize flow's password form (`/oauth/v2/authorize_login*`);
 - the installer (`/installer*`; the image installs from the CLI);
 - user and role management through the API (`/api/users*`, `/api/roles*`, `/api/v2/users*`, and

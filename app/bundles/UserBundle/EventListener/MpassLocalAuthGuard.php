@@ -57,6 +57,7 @@ final readonly class MpassLocalAuthGuard implements EventSubscriberInterface
 
     public const GATED_ROUTE_PREFIXES = [
         'lightsaml_sp.',
+        'mautic_oidc_',
         'mautic_installer_',
         'mautic_api_users',
         'mautic_api_getself',
