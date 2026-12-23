@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace Mautic\UserBundle\Tests\Functional\Mpass;
 
+use Mautic\ConfigBundle\ConfigEvents;
+use Mautic\ConfigBundle\Event\ConfigEvent;
 use Mautic\UserBundle\Entity\User;
 use Mautic\UserBundle\EventListener\MpassLocalAuthGuard;
+use Mautic\UserBundle\Tests\Security\OIDC\Double\Service\Client as OidcClientDouble;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\BrowserKit\Cookie;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\HttpFoundation\ParameterBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\RouterInterface;
@@ -124,6 +129,79 @@ final class MpassLocalAuthGuardTest extends AbstractMpassTestCase
 
         $this->assertSame([], $unguarded, 'credential-setting or session-issuing routes that are neither gated nor allow-listed');
         $this->assertContains('fos_oauth_server_token', $sensitive, 'the inventory sees OAuth2 token minting');
+    }
+
+    public function testOidcRequiredDoesNotLockOutTheAdminUiUnderSso(): void
+    {
+        $this->enableOidc();
+
+        $first = $this->get('/s/dashboard', 'alice@example.com');
+        $this->assertStringNotContainsString('/s/open_id/', (string) $first->headers->get('Location'), 'not sent to the OIDC-required page');
+        $this->assertServedAs('alice@example.com', $this->get('/s/dashboard', 'alice@example.com'));
+    }
+
+    public function testOidcCallbackIsGatedWithOidcEnabledUnderSso(): void
+    {
+        $this->enableOidc();
+        $count = $this->userCount();
+
+        $response = $this->get('/s/open_id/login_check?code=x&state=y', null);
+
+        $this->assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
+        $this->assertSame('', $response->getContent());
+        $this->assertSame($count, $this->userCount(), 'no user created');
+    }
+
+    public function testOidcIsSavedOffWithoutAProviderFetchUnderSso(): void
+    {
+        $event = $this->saveOidcConfig();
+
+        $this->assertSame([], $event->getFieldErrors(), 'no discovery fetch was attempted');
+        $this->assertSame(0, $event->getConfig('userconfig')['open_id_is_enabled']);
+        $this->assertSame(0, $event->getConfig('userconfig')['open_id_is_required']);
+        $this->assertSame(0, $event->getConfig('userconfig')['open_id_is_user_registration_allowed']);
+        $this->assertSame('https://oidc.invalid', $event->getConfig('userconfig')['open_id_client_url'], 'other settings are kept');
+    }
+
+    public function testOidcConfigSaveIsUpstreamWithoutSso(): void
+    {
+        $this->restartWithEnv('AUTH_TYPE', null);
+
+        $event = $this->saveOidcConfig();
+
+        $this->assertSame(1, $event->getConfig('userconfig')['open_id_is_enabled']);
+        $this->assertArrayHasKey('open_id_is_enabled', $event->getFieldErrors()['userconfig'] ?? [], 'upstream tested the provider connection');
+    }
+
+    private function saveOidcConfig(): ConfigEvent
+    {
+        $event = new ConfigEvent(['userconfig' => [
+            'open_id_is_enabled'                   => 1,
+            'open_id_is_required'                  => 1,
+            'open_id_is_user_registration_allowed' => 1,
+            'open_id_client_url'                   => 'https://oidc.invalid',
+            'open_id_client_id'                    => 'client',
+            'open_id_client_secret'                => 'secret',
+            'open_id_mapping_field'                => 'sub',
+        ]], new ParameterBag());
+        OidcClientDouble::$testConnectionResponse = 'provider unreachable';
+        try {
+            self::getContainer()->get(EventDispatcherInterface::class)->dispatch($event, ConfigEvents::CONFIG_PRE_SAVE);
+        } finally {
+            OidcClientDouble::reset();
+        }
+
+        return $event;
+    }
+
+    private function enableOidc(): void
+    {
+        $this->configParams['open_id_is_enabled']                   = 1;
+        $this->configParams['open_id_is_required']                  = 1;
+        $this->configParams['open_id_is_user_registration_allowed'] = 1;
+        $this->restart();
+        $this->assertTrue((bool) self::getContainer()->getParameter('mautic.open_id_is_enabled'), 'OIDC is on in the config');
+        $this->assertTrue((bool) self::getContainer()->getParameter('mautic.open_id_is_required'), 'OIDC is required in the config');
     }
 
     /**

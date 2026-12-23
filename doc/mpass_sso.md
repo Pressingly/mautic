@@ -147,7 +147,13 @@ the profile and admin user forms drop password and email changes, usernames are 
 email, and an `Authorization` header or `access_token` parameter on the admin UI is refused with
 `401` (a bearer or basic login there would be a second way into the UI).
 `MpassLocalAuthGuardTest::testRouteInventory` fails when a new route sets a credential or issues a
-session without being gated or listed.
+session through its controller or the `main` firewall without being gated or listed. It cannot see
+a route served by a custom authenticator on another firewall (upstream's OpenID Connect on
+`^/s/open_id`): check `app/config/security.php` for new firewalls on every upstream sync.
+
+Under SSO upstream's OpenID Connect is also reported as disabled (`MpassOidcSettings`) and its
+switches are saved off (`MpassOidcConfigGuard`), so "OIDC required" cannot lock mPass users out
+and saving the configuration never fetches a provider's discovery document.
 
 ## REST API and OAuth2
 

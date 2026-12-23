@@ -176,6 +176,7 @@ final class EventSubscriberSmokeTest extends AbstractContainerSmokeTestCase
             \Mautic\EmailBundle\EventListener\ConfigSubscriber::class,
             \Mautic\PageBundle\EventListener\ConfigSubscriber::class,
             \Mautic\UserBundle\EventListener\ConfigSubscriber::class,
+            \Mautic\UserBundle\EventListener\MpassOidcConfigGuard::class,
         ],
         'mautic.email_on_send' => [
             \Mautic\AssetBundle\EventListener\BuilderSubscriber::class,
