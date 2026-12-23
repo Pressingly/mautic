@@ -97,6 +97,7 @@ $permSets = [
         'campaign:categories'  => ['view'],
         'form:categories'      => ['view'],
         'asset:categories'     => ['view'],
+        'core:file_manager'    => ['full'],
     ],
 ];
 // Marketer that drafts but cannot take anything live; an admin publishes.

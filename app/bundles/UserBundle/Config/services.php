@@ -24,11 +24,15 @@ return function (ContainerConfigurator $configurator): void {
         ->autoconfigure()
         ->public();
 
-    $excludes = [
-    ];
+    $excludes = [];
 
     $services->load('Mautic\\UserBundle\\', '../')
         ->exclude('../{'.implode(',', array_merge(MauticCoreExtension::DEFAULT_EXCLUDES, $excludes)).'}');
+
+    // Security folder is excluded by DEFAULT_EXCLUDES, load OIDC separately
+    // Exclude Client classes to prevent HTTP requests during container compilation
+    $services->load('Mautic\\UserBundle\\Security\\OIDC\\', '../Security/OIDC/')
+        ->exclude('../Security/OIDC/{DTO,Client}');
 
     $services->load('Mautic\\UserBundle\\Entity\\', '../Entity/*Repository.php')
         ->tag(Doctrine\Bundle\DoctrineBundle\DependencyInjection\Compiler\ServiceRepositoryCompilerPass::REPOSITORY_SERVICE_TAG);
@@ -88,6 +92,15 @@ return function (ContainerConfigurator $configurator): void {
             '$clientId'          => '%env(default::MPASS_OIDC_CLIENT_ID)%',
         ]);
     $services->set(Mautic\UserBundle\Security\Mpass\MpassOutboundGuard::class);
+    $services->set(Mautic\UserBundle\Security\OIDC\Settings::class)
+        ->factory([Mautic\UserBundle\Security\Mpass\MpassOidcSettings::class, 'create'])
+        ->args([
+            '$identity'                  => service(Mautic\UserBundle\Security\Mpass\ProxyIdentity::class),
+            '$isEnabled'                 => '%mautic.open_id_is_enabled%',
+            '$isRequired'                => '%mautic.open_id_is_required%',
+            '$isUserRegistrationAllowed' => '%mautic.open_id_is_user_registration_allowed%',
+            '$registeredUserRoleId'      => '%mautic.open_id_registered_user_role%',
+        ]);
     $services->set(Mautic\UserBundle\Security\Authenticator\MpassProxyAuthenticator::class)
         ->arg('$defaultRole', '%env(default::MPASS_SSO_DEFAULT_ROLE)%')
         ->arg('$logger', service('monolog.logger.mautic'));
